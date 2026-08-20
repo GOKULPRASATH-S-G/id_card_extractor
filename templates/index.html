@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Business Card & ID Extractor</title>
+    <!-- Modern Icon Library -->
+    <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="main-container">
+        <!-- Header -->
+        <header class="header">
+            <div class="badge">
+                <i class='bx bxs-sparkles'></i> Next-Gen AI Vision Engine
+            </div>
+            <h1 class="header-title">Business Card Extractor</h1>
+            <p class="header-subtitle">Instantly parse physical cards into structured digital contacts with high precision AI OCR technology.</p>
+        </header>
+
+        <!-- Main Workspace Grid -->
+        <div class="content-grid">
+            <!-- Left: Upload & Scanning Panel -->
+            <div class="panel upload-panel">
+                <div class="panel-header">
+                    <div class="panel-title-wrapper">
+                        <i class='bx bx-cloud-upload'></i>
+                        <h2>Upload Card</h2>
+                    </div>
+                </div>
+                <p class="panel-description">Drag and drop any business card or ID card image to extract names, emails, phone numbers, and addresses.</p>
+                
+                <form id="upload-form">
+                    <label for="file-upload" class="drop-zone">
+                        <div class="drop-zone-prompt">
+                            <div class="icon-circle">
+                                <i class='bx bx-id-card upload-icon'></i>
+                            </div>
+                            <span class="prompt-text">Drag & drop card image here</span>
+                            <span class="prompt-subtext">or click to browse from computer</span>
+                            <span class="file-specs">Supports PNG, JPG, JPEG, WEBP</span>
+                        </div>
+                        <div class="drop-zone-preview-container" style="display: none;">
+                            <div class="image-preview-wrapper">
+                                <img src="" alt="Card preview" id="image-preview" class="image-preview">
+                            </div>
+                            <span class="file-info-badge">
+                                <i class='bx bx-check-circle'></i> <span class="file-name">filename.jpg</span>
+                            </span>
+                        </div>
+                        <input type="file" id="file-upload" name="file" class="drop-zone-input" accept="image/*">
+                    </label>
+
+                    <button type="button" id="extract-button" class="btn extract-btn">
+                        <i class='bx bx-scan'></i>
+                        <span>Extract Contact Information</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Right: Results & Contact Card Panel -->
+            <div class="panel result-panel">
+                <div class="panel-header">
+                    <div class="panel-title-wrapper">
+                        <i class='bx bx-data'></i>
+                        <h2>Extracted Contact</h2>
+                    </div>
+                    <span class="status-badge" id="status-badge">
+                        <span class="status-dot"></span> Ready
+                    </span>
+                </div>
+
+                <!-- Tab Controls -->
+                <div class="view-tabs" id="view-tabs" style="display: none;">
+                    <button type="button" class="tab-btn active" id="tab-card">
+                        <i class='bx bx-user-pin'></i> Digital Card
+                    </button>
+                    <button type="button" class="tab-btn" id="tab-json">
+                        <i class='bx bx-code-alt'></i> Raw JSON
+                    </button>
+                </div>
+                
+                <div id="results-content">
+                    <!-- Loading Indicator -->
+                    <div id="loader" class="loader-container" style="display: none;">
+                        <div class="pulse-spinner"></div>
+                        <p class="loader-text">Analyzing image & extracting details...</p>
+                    </div>
+
+                    <!-- Error Alert -->
+                    <div id="error-message" class="error-message" style="display: none;"></div>
+                    
+                    <!-- Empty State Placeholder -->
+                    <div id="placeholder" class="placeholder">
+                        <div class="placeholder-icon-wrapper">
+                            <i class='bx bx-scan placeholder-icon'></i>
+                        </div>
+                        <h3>Awaiting Card Upload</h3>
+                        <p>Upload a card on the left panel to display extracted contact details here.</p>
+                    </div>
+
+                    <!-- Formatted Digital Contact Card -->
+                    <div id="contact-card-view" class="contact-card-container" style="display: none;">
+                        <div class="person-header-card">
+                            <div class="avatar-circle" id="avatar-initials">BC</div>
+                            <div class="person-details">
+                                <h3 id="card-person-name">Name</h3>
+                                <p id="card-person-title">Title / Role</p>
+                                <p id="card-person-org" class="org-tag">Organization</p>
+                            </div>
+                        </div>
+
+                        <div class="contact-fields-grid" id="fields-grid"></div>
+                    </div>
+
+                    <!-- Raw JSON Viewer -->
+                    <div id="raw-json-container" class="raw-json-container" style="display: none;">
+                        <pre id="raw-json"></pre>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="action-buttons" id="action-buttons" style="display: none;">
+                        <button type="button" id="vcard-button" class="btn action-btn vcard-btn">
+                            <i class='bx bx-user-plus'></i> Export vCard
+                        </button>
+                        <button type="button" id="download-button" class="btn action-btn">
+                            <i class='bx bx-download'></i> Save JSON
+                        </button>
+                        <button type="button" id="copy-button" class="btn action-btn">
+                            <i class='bx bx-copy'></i> Copy All
+                        </button>
+                        <button type="button" id="clear-button" class="btn action-btn">
+                            <i class='bx bx-trash'></i> Clear
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast-notification">
+        <i class='bx bx-check-circle'></i> <span id="toast-message">Copied to clipboard!</span>
+    </div>
+
+    <script>
+        // DOM Elements
+        const extractButton = document.getElementById('extract-button');
+        const dropZone = document.querySelector('.drop-zone');
+        const fileInput = document.getElementById('file-upload');
+        const loader = document.getElementById('loader');
+        const errorMessage = document.getElementById('error-message');
+        const clearButton = document.getElementById('clear-button');
+        const downloadButton = document.getElementById('download-button');
+        const vcardButton = document.getElementById('vcard-button');
+        const copyButton = document.getElementById('copy-button');
+        const rawJsonElement = document.getElementById('raw-json');
+        const rawJsonContainer = document.getElementById('raw-json-container');
+        const contactCardView = document.getElementById('contact-card-view');
+        const placeholder = document.getElementById('placeholder');
+        const promptDiv = document.querySelector('.drop-zone-prompt');
+        const previewContainer = document.querySelector('.drop-zone-preview-container');
+        const previewImage = document.getElementById('image-preview');
+        const fileNameElement = document.querySelector('.file-name');
+        const statusBadge = document.getElementById('status-badge');
+        const viewTabs = document.getElementById('view-tabs');
+        const tabCard = document.getElementById('tab-card');
+        const tabJson = document.getElementById('tab-json');
+        const toast = document.getElementById('toast');
+        const toastMessage = document.getElementById('toast-message');
+
+        let currentExtractedData = null;
+
+        // Drag & Drop Handling
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+        ['dragleave', 'dragend'].forEach(type => { dropZone.addEventListener(type, () => { dropZone.classList.remove('drag-over'); }); });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            if (e.dataTransfer.files.length) { fileInput.files = e.dataTransfer.files; handleFileSelect(); }
+        });
+        fileInput.addEventListener('change', handleFileSelect);
+
+        function handleFileSelect() {
+            const file = fileInput.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    updateImagePreviewUI(file.name, reader.result);
+                    sessionStorage.setItem('savedImageData', JSON.stringify({ name: file.name, dataUrl: reader.result }));
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function updateImagePreviewUI(name, dataUrl) {
+            promptDiv.style.display = 'none';
+            previewContainer.style.display = 'flex';
+            fileNameElement.textContent = name;
+            previewImage.src = dataUrl;
+            dropZone.classList.add('file-selected');
+        }
+
+        // Tab Switching
+        tabCard.addEventListener('click', () => {
+            tabCard.classList.add('active');
+            tabJson.classList.remove('active');
+            contactCardView.style.display = 'flex';
+            rawJsonContainer.style.display = 'none';
+        });
+
+        tabJson.addEventListener('click', () => {
+            tabJson.classList.add('active');
+            tabCard.classList.remove('active');
+            contactCardView.style.display = 'none';
+            rawJsonContainer.style.display = 'block';
+        });
+
+        // Form Submission / Extraction Trigger
+        extractButton.addEventListener('click', async () => {
+            const file = fileInput.files[0];
+            if (!file) {
+                displayError('Please select or drop a card image file first.');
+                return;
+            }
+            const formData = new FormData();
+            formData.append('file', file);
+            setLoadingState(true);
+
+            try {
+                const response = await fetch('/upload', { method: 'POST', body: formData });
+                const data = await response.json();
+                if (!response.ok) { throw new Error(data.error || 'Server processing error occurred.'); }
+                
+                currentExtractedData = data;
+                renderExtractedData(data);
+                sessionStorage.setItem('extractedCardData', JSON.stringify(data));
+                setStatusBadge('Extracted', true);
+            } catch (error) {
+                displayError(error.message);
+                setStatusBadge('Error', false);
+            } finally {
+                setLoadingState(false);
+            }
+        });
+
+        // Event Listeners for Action Bar
+        clearButton.addEventListener('click', clearResults);
+        downloadButton.addEventListener('click', downloadJsonFile);
+        vcardButton.addEventListener('click', exportVCard);
+        copyButton.addEventListener('click', copyAllJson);
+
+        function setLoadingState(isLoading) {
+            if (isLoading) {
+                loader.style.display = 'flex';
+                placeholder.style.display = 'none';
+                contactCardView.style.display = 'none';
+                rawJsonContainer.style.display = 'none';
+                errorMessage.style.display = 'none';
+                viewTabs.style.display = 'none';
+                document.getElementById('action-buttons').style.display = 'none';
+                extractButton.disabled = true;
+                setStatusBadge('Scanning...', false);
+            } else {
+                loader.style.display = 'none';
+                extractButton.disabled = false;
+            }
+        }
+
+        function displayError(message) {
+            placeholder.style.display = 'none';
+            contactCardView.style.display = 'none';
+            rawJsonContainer.style.display = 'none';
+            viewTabs.style.display = 'none';
+            document.getElementById('action-buttons').style.display = 'none';
+            errorMessage.innerHTML = `<i class='bx bx-error-circle'></i> ${message}`;
+            errorMessage.style.display = 'flex';
+            clearButton.style.display = 'inline-flex';
+        }
+
+        function setStatusBadge(text, isActive) {
+            statusBadge.innerHTML = `<span class="status-dot"></span> ${text}`;
+            if (isActive) {
+                statusBadge.classList.add('active');
+            } else {
+                statusBadge.classList.remove('active');
+            }
+        }
+
+        function clearResults() {
+            sessionStorage.removeItem('extractedCardData');
+            sessionStorage.removeItem('savedImageData');
+            currentExtractedData = null;
+            errorMessage.style.display = 'none';
+            viewTabs.style.display = 'none';
+            contactCardView.style.display = 'none';
+            rawJsonContainer.style.display = 'none';
+            document.getElementById('action-buttons').style.display = 'none';
+            placeholder.style.display = 'flex';
+            fileInput.value = '';
+            promptDiv.style.display = 'flex';
+            previewContainer.style.display = 'none';
+            previewImage.src = '';
+            dropZone.classList.remove('file-selected');
+            setStatusBadge('Ready', false);
+        }
+
+        function getIconForKey(key) {
+            const icons = {
+                phone_number: 'bx-phone',
+                phone: 'bx-phone',
+                email: 'bx-envelope',
+                website: 'bx-globe',
+                address: 'bx-map-pin',
+                department: 'bx-briefcase',
+                special_designation: 'bx-badge-check',
+                organization: 'bx-building',
+                prefix: 'bx-user',
+                suffix: 'bx-award'
+            };
+            return icons[key.toLowerCase()] || 'bx-info-circle';
+        }
+
+        function formatKey(key) {
+            return key.replace(/_/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
+        }
+
+        function renderExtractedData(data) {
+            if (data.error) {
+                displayError(data.error);
+                return;
+            }
+
+            placeholder.style.display = 'none';
+            errorMessage.style.display = 'none';
+            
+            // Format Raw JSON View
+            rawJsonElement.textContent = JSON.stringify(data, null, 2);
+
+            // Format Contact Card View
+            const name = data.name || 'Unnamed Contact';
+            const prefix = data.prefix ? `${data.prefix} ` : '';
+            const suffix = data.suffix ? ` ${data.suffix}` : '';
+            const fullTitle = `${prefix}${name}${suffix}`;
+            
+            document.getElementById('card-person-name').textContent = fullTitle;
+            document.getElementById('card-person-title').textContent = data.department || data.special_designation || 'Contact';
+            document.getElementById('card-person-org').textContent = data.organization || '';
+
+            // Generate Avatar Initials
+            const words = name.trim().split(' ');
+            let initials = words[0] ? words[0][0] : 'C';
+            if (words.length > 1) initials += words[words.length - 1][0];
+            document.getElementById('avatar-initials').textContent = initials.toUpperCase();
+
+            // Populate Contact Fields
+            const fieldsGrid = document.getElementById('fields-grid');
+            fieldsGrid.innerHTML = '';
+
+            const keyOrder = ['phone_number', 'email', 'website', 'address', 'department', 'special_designation', 'organization'];
+            const allKeys = Array.from(new Set([...keyOrder, ...Object.keys(data)]));
+
+            allKeys.forEach(key => {
+                if (['name', 'prefix', 'suffix'].includes(key)) return; // Header already shows these
+                const val = data[key];
+                if (!val) return;
+
+                const item = document.createElement('div');
+                item.className = 'field-item';
+
+                const displayVal = Array.isArray(val) ? val.join(', ') : val;
+
+                item.innerHTML = `
+                    <div class="field-left">
+                        <div class="field-icon">
+                            <i class='bx ${getIconForKey(key)}'></i>
+                        </div>
+                        <div class="field-content">
+                            <span class="field-label">${formatKey(key)}</span>
+                            <span class="field-value">${displayVal}</span>
+                        </div>
+                    </div>
+                    <button type="button" class="copy-mini-btn" title="Copy field" onclick="copyText('${displayVal.replace(/'/g, "\\'")}')">
+                        <i class='bx bx-copy-alt'></i>
+                    </button>
+                `;
+                fieldsGrid.appendChild(item);
+            });
+
+            // Display components
+            viewTabs.style.display = 'flex';
+            contactCardView.style.display = 'flex';
+            rawJsonContainer.style.display = 'none';
+            tabCard.classList.add('active');
+            tabJson.classList.remove('active');
+            document.getElementById('action-buttons').style.display = 'grid';
+        }
+
+        // Export vCard (.vcf)
+        function exportVCard() {
+            if (!currentExtractedData) return;
+            const d = currentExtractedData;
+            
+            let vcard = "BEGIN:VCARD\nVERSION:3.0\n";
+            if (d.name) vcard += `FN:${d.name}\nN:;${d.name};;;\n`;
+            if (d.organization) vcard += `ORG:${d.organization}\n`;
+            if (d.department) vcard += `TITLE:${d.department}\n`;
+            if (d.phone_number) vcard += `TEL;TYPE=CELL:${d.phone_number}\n`;
+            if (d.email) vcard += `EMAIL:${d.email}\n`;
+            if (d.website) vcard += `URL:${d.website}\n`;
+            if (d.address) vcard += `ADR;TYPE=WORK:;;${d.address};;;;\n`;
+            vcard += "END:VCARD";
+
+            const blob = new Blob([vcard], { type: 'text/vcard' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${(d.name || 'contact').replace(/\s+/g, '_')}.vcf`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('vCard exported for mobile!');
+        }
+
+        // Download JSON
+        function downloadJsonFile() {
+            if (!currentExtractedData) return;
+            const jsonString = JSON.stringify(currentExtractedData, null, 2);
+            const blob = new Blob([jsonString], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${(currentExtractedData.name || 'extracted').replace(/\s+/g, '_')}_card.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('JSON saved to downloads!');
+        }
+
+        // Copy All JSON
+        function copyAllJson() {
+            if (!currentExtractedData) return;
+            copyText(JSON.stringify(currentExtractedData, null, 2));
+            showToast('All contact JSON copied!');
+        }
+
+        function copyText(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('Copied to clipboard!');
+            }).catch(() => {
+                showToast('Failed to copy');
+            });
+        }
+
+        function showToast(message) {
+            toastMessage.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2500);
+        }
+
+        // Restore Session State on Load
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedDataString = sessionStorage.getItem('extractedCardData');
+            if (savedDataString) {
+                try {
+                    const savedData = JSON.parse(savedDataString);
+                    currentExtractedData = savedData;
+                    renderExtractedData(savedData);
+                    setStatusBadge('Extracted', true);
+                } catch (e) { sessionStorage.removeItem('extractedCardData'); }
+            }
+            const savedImageString = sessionStorage.getItem('savedImageData');
+            if (savedImageString) {
+                try {
+                    const savedImage = JSON.parse(savedImageString);
+                    updateImagePreviewUI(savedImage.name, savedImage.dataUrl);
+                } catch (e) { sessionStorage.removeItem('savedImageData'); }
+            }
+        });
+    </script>
+</body>
+</html>

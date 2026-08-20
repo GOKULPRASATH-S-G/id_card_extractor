@@ -1,0 +1,28 @@
+# Virtual Environment
+venv/
+env/
+ENV/
+
+# Python cache & compiled files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Uploaded files
+uploads/*
+!uploads/.gitkeep
+
+# Environment variables & secrets
+.env
+*.env
+
+# IDE & Editor settings
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Paddle / PaddleX cached models & logs
+.paddlex/
+*.log
