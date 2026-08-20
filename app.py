@@ -8,9 +8,6 @@ from flask import Flask, request, jsonify, render_template
 from werkzeug.utils import secure_filename
 from flask_cors import CORS
 
-# Your Existing AI/OCR Imports
-from paddleocr import PaddleOCR
-
 # --- Configuration ---
 API_KEY = os.getenv('GEMINI_API_KEY', '')
 UPLOAD_FOLDER = 'uploads'
