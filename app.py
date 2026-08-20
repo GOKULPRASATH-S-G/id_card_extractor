@@ -198,8 +198,11 @@ def upload_file():
         except Exception as e:
             return jsonify({"error": f"An unexpected error occurred: {e}"}), 500
         finally:
-            if os.path.exists(filepath):
-                os.remove(filepath)
+            try:
+                if os.path.exists(filepath):
+                    os.remove(filepath)
+            except Exception as cleanup_err:
+                print(f"Cleanup warning (non-fatal): Could not remove temporary file {filepath}: {cleanup_err}")
     else:
         return jsonify({"error": "File type not allowed"}), 400
 
