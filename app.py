@@ -22,16 +22,22 @@ app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 CORS(app)
 
 # --- Initialize Models ---
-print("Initializing PaddleOCR engine...")
+print("Initializing OCR engine...")
+ocr_engine = None
+HAS_PADDLE = False
+
 try:
-    ocr_engine = PaddleOCR(use_textline_orientation=True, lang='en')
-except Exception as e:
+    from paddleocr import PaddleOCR
     try:
+        ocr_engine = PaddleOCR(use_textline_orientation=True, lang='en')
+        HAS_PADDLE = True
+        print("PaddleOCR engine ready.")
+    except Exception:
         ocr_engine = PaddleOCR(lang='en')
-    except Exception as e2:
-        print(f"FATAL ERROR: Could not initialize PaddleOCR. Error: {e2}")
-        sys.exit(1)
-print("PaddleOCR engine ready.")
+        HAS_PADDLE = True
+        print("PaddleOCR engine ready.")
+except Exception as e:
+    print(f"PaddleOCR not installed/available ({e}). Using Gemini Multimodal Vision API directly.")
 
 # --- Initialize Gemini AI ---
 try:
@@ -47,6 +53,8 @@ except Exception:
 
 # --- Core Processing Functions ---
 def extract_text_with_ocr(image_path, engine):
+    if not engine or not HAS_PADDLE:
+        return ""
     try:
         result = engine.ocr(image_path)
         if not result or not result[0]: return ""
