@@ -206,8 +206,10 @@ def upload_file():
     else:
         return jsonify({"error": "File type not allowed"}), 400
 
+if not os.path.exists(UPLOAD_FOLDER):
+    os.makedirs(UPLOAD_FOLDER)
+
 # --- Run the App ---
-if __name__ == '__main__': # CHANGED: Corrected from _name_
-    if not os.path.exists(UPLOAD_FOLDER):
-        os.makedirs(UPLOAD_FOLDER)
-    app.run(debug=True, host='0.0.0.0', port=5000)
+if __name__ == '__main__':
+    port = int(os.getenv('PORT', 5000))
+    app.run(debug=False, host='0.0.0.0', port=port)
